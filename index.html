@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подготовка к МОДО: Литература 4 класс ✨</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --bg: #f5f7fa;
+            --text: #333;
+        }
+        body { 
+            font-family: 'Georgia', serif; 
+            background: var(--bg); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 40px 20px; 
+            box-sizing: border-box;
+        }
+        .main-header {
+            width: 100%;
+            max-width: 550px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .quiz-card { 
+            width: 100%; 
+            max-width: 550px; 
+            background: white; 
+            padding: 40px; 
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .progress {
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        .question { font-size: 1.25em; margin-bottom: 25px; color: var(--text); line-height: 1.4; }
+        .work-name { color: var(--primary); font-weight: bold; display: block; margin-top: 10px; font-style: italic; font-size: 1.2em; }
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .option-btn { 
+            padding: 15px; 
+            border: 2px solid #eee; 
+            border-radius: 12px; 
+            background: white; 
+            cursor: pointer; 
+            transition: 0.3s; 
+            font-size: 16px; 
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .option-btn:hover:not(:disabled) { border-color: var(--primary); background: #f0f7ff; }
+        .correct { background-color: var(--success) !important; color: white; border-color: var(--success) !important; }
+        .wrong { background-color: var(--error) !important; color: white; border-color: var(--error) !important; }
+        .feedback { margin-top: 20px; font-weight: bold; min-height: 24px; font-family: 'Segoe UI', sans-serif; }
+        .next-btn { 
+            margin-top: 20px; 
+            padding: 15px 40px; 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            display: none; 
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .result-screen h2 { color: var(--primary); font-size: 2em; }
+        .score { font-size: 3em; font-weight: bold; margin: 20px 0; color: var(--text); }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="main-header">
+    <h1>📖 Подготовка к МОДО по литературе</h1>
+</div>
+
+<div class="quiz-card">
+    <div id="loader" class="loader"></div>
+    
+    <div id="quiz-content" style="display:none;">
+        <div id="progress-text" class="progress">Вопрос 1 из 15</div>
+        <div class="question" id="question-text">
+            Кто автор данного произведения?
+            <span id="work-display" class="work-name"></span>
+        </div>
+        <div id="options" class="options-grid"></div>
+        <div id="feedback" class="feedback"></div>
+        <button id="next-button" class="next-btn" onclick="nextStep()">Далее →</button>
+    </div>
+
+    <div id="result-content" class="result-screen" style="display:none;">
+        <h2>Тест завершен!</h2>
+        <div class="score" id="final-score">0/15</div>
+        <div id="result-comment"></div>
+        <button class="next-btn" style="display:inline-block;" onclick="location.reload()">Попробовать снова</button>
+    </div>
+</div>
+
+<script>
+    let allData = [];
+    let currentQuestion = 0;
+    let score = 0;
+    const TOTAL_QUESTIONS = 15;
+    const csvUrl = https://docs.google.com/spreadsheets/d/e/2PACX-1vT7xJ0mWiLNlZp2nynitB2fQ4Sa7i_Gqc37KCIQ6arns1VHz-4qYD1XVDCtwDQJ71jNg7P8j2MVIlT8/pub?output=csv"; //"ССЫЛКА_НА_ТВОЙ_ОПУБЛИКОВАННЫЙ_CSV"
+
+    window.onload = function() {
+        fetch(csvUrl)
+            .then(response => response.text())
+            .then(csvText => {
+                allData = csvText.trim().split(/\r?\n/).map(row => 
+                    row.split(',').map(cell => cell.replace(/"/g, '').trim())
+                );
+                allData.shift(); // Убираем заголовок
+                
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('quiz-content').style.display = 'block';
+                generateQuestion();
+            })
+            .catch(err => {
+                document.getElementById('feedback').innerText = "Ошибка загрузки таблицы!";
+                console.error(err);
+            });
+    };
+
+    function generateQuestion() {
+        const optionsContainer = document.getElementById('options');
+        const feedback = document.getElementById('feedback');
+        const nextBtn = document.getElementById('next-button');
+        
+        optionsContainer.innerHTML = '';
+        feedback.innerHTML = '';
+        nextBtn.style.display = 'none';
+        document.getElementById('progress-text').innerText = `Вопрос ${currentQuestion + 1} из ${TOTAL_QUESTIONS}`;
+
+        // 1. Выбираем случайную строку
+        const row = allData[Math.floor(Math.random() * allData.length)];
+        const author = row[0];
+        const title = row[1];
+        const character = row[2];
+
+        // 2. Определяем тип вопроса (0 - Автор, 1 - Персонаж)
+        // Если персонаж "-", принудительно ставим тип 0
+        let type = (character && character !== "-") ? (Math.random() > 0.5 ? 1 : 0) : 0;
+
+        let correctAnswer = "";
+        if (type === 0) {
+            document.getElementById('question-text').innerHTML = `Кто автор данного произведения? <span class="work-name">«${title}»</span>`;
+            correctAnswer = author;
+            fillOptions(correctAnswer, 0);
+        } else {
+            document.getElementById('question-text').innerHTML = `Кто главный персонаж произведения? <span class="work-name">«${title}»</span>`;
+            correctAnswer = character;
+            fillOptions(correctAnswer, 2); // 2 - индекс колонки персонажей
+        }
+    }
+
+    function fillOptions(correct, colIndex) {
+        let pool = [...new Set(allData.map(r => r[colIndex]))].filter(item => item && item !== "-");
+        let options = [correct];
+        
+        let otherOptions = pool.filter(item => item !== correct);
+        otherOptions.sort(() => Math.random() - 0.5);
+        options.push(...otherOptions.slice(0, 3));
+        options.sort(() => Math.random() - 0.5);
+
+        options.forEach(text => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = text;
+            btn.onclick = () => checkAnswer(btn, text, correct);
+            document.getElementById('options').appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selectedBtn, selectedText, correct) {
+        const allButtons = document.querySelectorAll('.option-btn');
+        allButtons.forEach(btn => btn.disabled = true);
+
+        if (selectedText === correct) {
+            selectedBtn.classList.add('correct');
+            document.getElementById('feedback').innerHTML = '<span style="color:var(--success)">✅ Верно!</span>';
+            score++;
+        } else {
+            selectedBtn.classList.add('wrong');
+            document.getElementById('feedback').innerHTML = `<span style="color:var(--error)">❌ Ошибка. Правильно: ${correct}</span>`;
+            allButtons.forEach(btn => { if(btn.innerText === correct) btn.classList.add('correct'); });
+        }
+        document.getElementById('next-button').style.display = 'inline-block';
+    }
+
+    function nextStep() {
+        currentQuestion++;
+        if (currentQuestion < TOTAL_QUESTIONS) {
+            generateQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function showResults() {
+        document.getElementById('quiz-content').style.display = 'none';
+        document.getElementById('result-content').style.display = 'block';
+        document.getElementById('final-score').innerText = `${score} / ${TOTAL_QUESTIONS}`;
+        
+        let comment = "";
+        if (score === TOTAL_QUESTIONS) comment = "🥇 Превосходно! Ты знаешь литературу на все 100%!";
+        else if (score >= 12) comment = "🌟 Отличный результат! Почти без ошибок.";
+        else if (score >= 8) comment = "👍 Хорошо, но стоит еще немного повторить.";
+        else comment = "📖 Нужно почитать еще. У тебя всё получится!";
+        
+        document.getElementById('result-comment').innerText = comment;
+    }
+</script>
+
+</body>
+</html>
